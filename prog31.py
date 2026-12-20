@@ -1,12 +1,32 @@
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-df = pd.read_csv("coffee_sales.csv", parse_dates=["date"])
+# ---- build toy data ----
+rng = np.random.default_rng(42)
+n = 365
+dates = pd.date_range("2025-01-01", periods=n, freq="D")
+
+products = rng.choice(["Latte", "Espresso", "Cappuccino", "Tea"], size=n,
+                      p=[0.35, 0.25, 0.25, 0.15])
+price_map = {"Latte": 4.5, "Espresso": 3.0, "Cappuccino": 4.0, "Tea": 2.5}
+units = rng.poisson(lam=np.where(dates.dayofweek >= 5, 60, 40)).astype(float)
+
+df = pd.DataFrame({"date": dates, "product": products, "units": units})
+df["price"] = df["product"].map(price_map)
+df.loc[rng.choice(n, 8, replace=False), "units"] = np.nan   # missing values
+
+# ---- clean + new columns ----
+df["units"] = df["units"].fillna(df["units"].median())
+df["revenue"] = df["units"] * df["price"]
+df["weekday"] = df["date"].dt.day_name()
+df["rolling_7d"] = df["revenue"].rolling(7).mean()
 
 by_product = df.groupby("product")["revenue"].sum().sort_values(ascending=False)
 by_weekday = df.groupby("weekday")["revenue"].mean().reindex(
     ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])
 
+# ---- charts ----
 fig, ax = plt.subplots(2, 2, figsize=(12, 8))
 fig.suptitle("Coffee Shop Toy Case Study (2025)", fontsize=14)
 
